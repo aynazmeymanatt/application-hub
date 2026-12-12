@@ -1,0 +1,48 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Sign in · Application Hub</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+</head>
+<body>
+  <div class="login-wrap">
+    <form class="card" id="login-form" novalidate>
+      <h1>Sign in</h1>
+      <label for="email">Email</label>
+      <input id="email" type="email" autocomplete="username" required>
+      <label for="password">Password</label>
+      <input id="password" type="password" autocomplete="current-password" required>
+      <p id="login-error" class="error" role="alert" hidden></p>
+      <button class="primary" type="submit">Sign in</button>
+    </form>
+  </div>
+  <script type="module">
+    import { getSession, signIn } from './assets/js/auth.js';
+
+    if (await getSession()) location.replace('index.html');
+
+    const form = document.getElementById('login-form');
+    const errorEl = document.getElementById('login-error');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      errorEl.hidden = true;
+      const email = form.email.value.trim();
+      const password = form.password.value;
+      if (!email || !password) {
+        errorEl.textContent = 'Enter your email and password.';
+        errorEl.hidden = false;
+        return;
+      }
+      try {
+        await signIn(email, password);
+      } catch (err) {
+        errorEl.textContent = 'Email or password is incorrect.';
+        errorEl.hidden = false;
+      }
+    });
+  </script>
+</body>
+</html>
