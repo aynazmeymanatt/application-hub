@@ -1,19 +1,15 @@
 import { supabase } from './supabase.js';
-import { requireAuth, signOut } from './auth.js';
+import { initTopbar } from './nav.js';
 
-const session = await requireAuth();
+const session = await initTopbar('home');
 if (session) {
-  document.getElementById('user-email').textContent = session.user.email;
-  document.getElementById('sign-out').addEventListener('click', signOut);
-
-  // Phase 1 connection test: count rows without downloading them.
-  const status = document.getElementById('db-status');
-  const { count, error } = await supabase
+  const dbStatus = document.getElementById('db-status');
+  const { count, error, status: httpStatus } = await supabase
     .from('opportunities')
     .select('*', { count: 'exact', head: true });
 
-  status.textContent = error
-    ? `Database error: ${error.message}`
+  dbStatus.textContent = error
+    ? `Database error (HTTP ${httpStatus}): ${error.message || error.code || 'no details'}`
     : `Connected. ${count} opportunities in the database.`;
-  status.classList.toggle('error', Boolean(error));
+  dbStatus.classList.toggle('error', Boolean(error));
 }

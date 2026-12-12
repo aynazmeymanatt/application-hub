@@ -1,3 +1,5 @@
+import { COUNTRIES_BY_TYPE } from './fields.js';
+
 const URL_FIELDS = ['organization_website', 'opportunity_url', 'application_portal_url'];
 const EMAIL_FIELDS = ['supervisor_email', 'contact_email'];
 const NUMBER_FIELDS = ['funding_amount', 'tuition_fee', 'salary_min', 'salary_max'];
@@ -14,7 +16,12 @@ export function validate(v) {
   const need = (k, msg) => { if (v[k] == null) e[k] = msg; };
 
   need('opportunity_type', 'Choose Academic or Employment.');
-  need('country', 'Choose a country.');
+  if (v.opportunity_type) {
+    need('country', 'Choose a country.');
+    if (v.country && !COUNTRIES_BY_TYPE[v.opportunity_type].includes(v.country)) {
+      e.country = 'This country isn’t available for the selected type.';
+    }
+  }
   need('organization_name', 'Enter the organization name.');
   need('opportunity_title', v.opportunity_type === 'employment' ? 'Enter the job title.' : 'Enter the opportunity title.');
   need('application_status', 'Choose a status.');

@@ -1,7 +1,15 @@
 // Single source of truth for the form: every column the user can fill in.
 // Flag emoji don't render on Windows (they show as letters), so we use local SVG flag files.
-export const COUNTRY_CODES = { Germany: 'de', Austria: 'at', Canada: 'ca', Finland: 'fi', Netherlands: 'nl' };
+export const COUNTRY_CODES = { Germany: 'de', Austria: 'at', Canada: 'ca', Finland: 'fi', Netherlands: 'nl',
+  Ireland: 'ie', 'United Kingdom': 'gb', Sweden: 'se', France: 'fr' };
 export const COUNTRIES = Object.keys(COUNTRY_CODES);
+
+// Which countries are targeted for each type. To change the lists later, edit here AND in
+// database/update-countries.sql (the database enforces the same rule).
+export const COUNTRIES_BY_TYPE = {
+  academic: ['Germany', 'Austria', 'Canada', 'Finland', 'Sweden', 'France'],
+  employment: ['Netherlands', 'Germany', 'Austria', 'Ireland', 'United Kingdom', 'Finland', 'Canada'],
+};
 export const flagUrl = (country) => new URL(`../flags/${COUNTRY_CODES[country]}.svg`, import.meta.url).href;
 export const STATUSES = ['Saved','Researching','Eligible','Preparing','Ready to Submit','Submitted',
   'Under Review','Interview','Accepted','Rejected','Waitlisted','Withdrawn'];

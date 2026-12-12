@@ -1,4 +1,4 @@
-import { FIELDS, SECTIONS, flagUrl } from './fields.js';
+import { FIELDS, SECTIONS, COUNTRIES_BY_TYPE, flagUrl } from './fields.js';
 
 const el = (tag, cls, text) => {
   const n = document.createElement(tag);
@@ -96,6 +96,15 @@ export function updateVisibility(form) {
   const type = form.elements.opportunity_type.value;
   form.querySelectorAll('fieldset[data-only]').forEach(fs => { fs.hidden = fs.dataset.only !== type; });
   document.getElementById('type-hint').hidden = Boolean(type);
+
+  // Country chips depend on the type: hidden until a type is chosen, then only that type's countries.
+  const allowed = COUNTRIES_BY_TYPE[type] || [];
+  document.getElementById('f-country').closest('.field').hidden = !type;
+  form.querySelectorAll('input[name="country"]').forEach((radio) => {
+    const ok = allowed.includes(radio.value);
+    radio.closest('.choice').hidden = !ok;
+    if (!ok && radio.checked) radio.checked = false;
+  });
 }
 
 /** When the user edits a field, remove that field's error message. */
@@ -139,4 +148,21 @@ export function resetForm(form) {
   form.elements.application_status.value = 'Saved';
   showErrors(form, {});
   updateVisibility(form);
+}
+
+/** Fills the form from a database row (used by the Edit dialog). */
+export function setValues(form, row) {
+  form.reset();
+  form.querySelectorAll('input[name="opportunity_type"]').forEach(r => { r.checked = r.value === row.opportunity_type; });
+  updateVisibility(form);   // shows the right sections/countries for this type
+  for (const f of FIELDS) {
+    if (f.name === 'opportunity_type') continue;
+    const v = row[f.name];
+    if (f.type === 'choice') {
+      form.querySelectorAll(`input[name="${f.name}"]`).forEach(r => { r.checked = r.value === v; });
+    } else {
+      form.elements[f.name].value = v ?? '';
+    }
+  }
+  showErrors(form, {});
 }
