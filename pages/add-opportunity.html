@@ -1,0 +1,34 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Add opportunity · Application Hub</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body>
+  <header class="topbar">
+    <span class="brand">Application Hub</span>
+    <nav aria-label="Main">
+      <a href="../index.html">Home</a>
+      <a href="add-opportunity.html" aria-current="page">Add opportunity</a>
+      <a href="results.html">Results</a>
+      <a href="analytics.html">Analytics</a>
+    </nav>
+    <div class="who"><span id="user-email"></span><button id="sign-out" type="button">Sign out</button></div>
+  </header>
+  <main>
+    <div id="banner" class="banner" role="alert" tabindex="-1" hidden></div>
+    <h1 class="page-title">Add opportunity</h1>
+    <p class="hint">Fields marked * are required. Everything else can stay empty.</p>
+    <form id="opp-form" novalidate>
+      <p id="type-hint" class="hint">Choose an opportunity type to see the Academic or Employment fields.</p>
+      <div class="actions">
+        <button id="save-btn" class="primary" type="submit">Save opportunity</button>
+        <button id="clear-btn" type="button">Clear form</button>
+      </div>
+    </form>
+  </main>
+  <script type="module" src="../assets/js/add-opportunity.js"></script>
+</body>
+</html>
