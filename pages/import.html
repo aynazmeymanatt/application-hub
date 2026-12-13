@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Import CSV · Application Hub</title>
+  <link rel="stylesheet" href="../assets/css/main.css">
+</head>
+<body>
+  <header id="topbar"></header>
+  <main>
+    <div id="banner" class="banner" role="alert" hidden></div>
+    <h1 class="page-title">Import CSV</h1>
+    <p class="hint">Upload the file produced by the collector. You see a preview first; nothing is saved until you press Import.</p>
+    <section class="card">
+      <label class="dropzone" id="dropzone">
+        <input id="file" type="file" accept=".csv,text/csv">
+        <strong>Choose a CSV file</strong>
+        <span>or drop it here</span>
+      </label>
+      <p class="hint">Imported rows start as <strong>Saved</strong> and appear under Applications → To do. Rows whose link already exists are skipped, so running the collector again is safe.
+        <a href="../assets/import_template.csv" download>Download the column template</a>.</p>
+    </section>
+    <p id="status" class="hint" aria-live="polite"></p>
+    <div id="preview"></div>
+  </main>
+  <script type="module" src="../assets/js/import.js"></script>
+</body>
+</html>

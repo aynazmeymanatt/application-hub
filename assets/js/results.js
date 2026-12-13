@@ -1,12 +1,12 @@
 import { initTopbar } from './nav.js';
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { COUNTRIES, STATUSES } from './fields.js';
 import { fetchPage, fetchForExport } from './opportunities.js';
 import { createBanner } from './banner.js';
 import { toCsv, downloadText } from './csv.js';
 import { initRecordDialogs } from './record-dialogs.js';
 import { statusBadge, countryCell } from './components.js';
-import { fmtDate, fmtLocalDate, todayLocal, TYPE_LABEL } from './format.js';
+import { fmtDate, fmtLocalDate, fmtScore, todayLocal, TYPE_LABEL } from './format.js';
 
 await initTopbar('results');
 const banner = createBanner(document.getElementById('banner'));
@@ -37,6 +37,7 @@ const COLUMNS = [
   { key: 'application_date', label: 'Applied', cell: r => fmtDate(r.application_date) },
   { key: 'deadline', label: 'Deadline', sort: true, cell: r => fmtDate(r.deadline) },
   { key: 'priority', label: 'Priority' },
+  { key: 'match_score', label: 'Score', sort: true, cell: r => fmtScore(r.match_score) },
   { key: 'created_at', label: 'Created', sort: true, cell: r => fmtLocalDate(r.created_at) },
 ];
 
@@ -77,7 +78,7 @@ function clearInput(key) { document.getElementById(`flt-${key}`).value = ''; }
 function displayValue(k, v) { return k === 'opportunity_type' ? TYPE_LABEL[v] : v; }
 function renderChips() {
   const keys = Object.keys(state.filters);
-  document.getElementById('chips').replaceChildren(...(keys.length ? [
+  fill(document.getElementById('chips'), ...(keys.length ? [
     ...keys.map(k => h('button', { type: 'button', class: 'chip', 'aria-label': `Remove filter ${FILTER_LABELS[k]}`,
       onclick: () => { clearInput(k); setFilter(k, ''); } }, `${FILTER_LABELS[k]}: ${displayValue(k, state.filters[k])}  ×`)),
     h('button', { type: 'button', class: 'chip clear', onclick: () => { keys.forEach(clearInput); state.filters = {}; state.page = 0; renderChips(); load(); } }, 'Clear all filters'),
@@ -110,7 +111,7 @@ function renderTable() {
         c.open ? h('button', { type: 'button', class: 'linklike', onclick: () => dialogs.open(r.id) }, String(content)) : content);
     }));
   }) : [h('tr', {}, h('td', { colspan: COLUMNS.length + 1, class: 'empty' }, 'No records match these filters.'))];
-  table.replaceChildren(h('thead', {}, head), h('tbody', {}, body));
+  fill(table, h('thead', {}, head), h('tbody', {}, body));
 }
 
 function renderPager() {
@@ -119,7 +120,7 @@ function renderPager() {
   const to = Math.min((page + 1) * pageSize, total);
   const size = h('select', { 'aria-label': 'Rows per page' }, [25, 50, 100].map(n => h('option', { value: n, selected: n === pageSize }, `${n} per page`)));
   size.addEventListener('change', () => { state.pageSize = Number(size.value); state.page = 0; load(); });
-  document.getElementById('pager').replaceChildren(
+  fill(document.getElementById('pager'), 
     h('span', {}, `${from}–${to} of ${total}`),
     h('div', { class: 'pager-btns' }, size,
       h('button', { type: 'button', disabled: page === 0, onclick: () => { state.page--; load(); } }, '‹ Previous'),
@@ -144,7 +145,7 @@ async function doExport(mode) {
 function renderExportBar() {
   const n = state.selected.size;
   const btn = (label, mode, disabled = false) => h('button', { type: 'button', disabled: disabled || state.exporting, onclick: () => doExport(mode) }, label);
-  document.getElementById('export-bar').replaceChildren(
+  fill(document.getElementById('export-bar'), 
     h('span', { class: 'hint' }, n ? `${n} selected` : 'Select rows to export just those'),
     btn('Export all', 'all'),
     btn(`Export filtered (${state.total})`, 'filtered'),

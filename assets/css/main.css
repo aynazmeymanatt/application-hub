@@ -8,7 +8,7 @@
           --accent: #4cb5b5; --accent-soft: #16312f; --accent-ink: #0b1418; --danger: #f2877f; --shadow: none; }
 }
 * { box-sizing: border-box; }
-html { font-size: clamp(17px, 0.6vw + 9px, 21px); }
+html { font-size: clamp(15.3px, calc(0.6vw + 8.1px), 18.9px); }
 body { margin: 0; background: var(--bg); color: var(--ink);
        font: 1rem/1.55 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
 :focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
@@ -85,6 +85,7 @@ legend { font-size: 1.3rem; font-weight: 700; padding: 0 .5rem; color: var(--acc
 /* Top banner (errors / success) */
 .banner { position: sticky; top: .5rem; z-index: 20; margin: 0 0 1rem; padding: .9rem 1.1rem;
           border-radius: var(--radius); color: #fff; max-height: 40vh; overflow: auto; box-shadow: 0 4px 14px rgba(0,0,0,.25); }
+.banner, .banner.error, .banner.success { color: #fff; }   /* beats the generic .error colour */
 .banner.error { background: #b3261e; }
 .banner.success { background: #1b6e3c; }
 .banner-head { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
@@ -99,7 +100,7 @@ legend { font-size: 1.3rem; font-weight: 700; padding: 0 .5rem; color: var(--acc
 .login-wrap button { width: 100%; margin-top: 1.25rem; }
 
 /* Version marker, so you can tell which build is loaded */
-.brand::after { content: " v0.6"; font-weight: 400; font-size: .75rem; color: var(--muted); }
+.brand::after { content: " v0.9.1"; font-weight: 400; font-size: .75rem; color: var(--muted); }
 
 [hidden] { display: none !important; }
 
@@ -161,3 +162,22 @@ dialog::backdrop { background: rgba(10, 16, 24, .6); }
 .detail-grid dt { color: var(--muted); } .detail-grid dd { margin: 0; overflow-wrap: anywhere; }
 .history { margin: 0; padding-left: 1.2rem; }
 dialog .banner { position: static; }
+
+/* ---- Import page ---- */
+.dropzone { position: relative; display: grid; place-items: center; gap: .3rem; padding: 2.4rem 1rem; margin: 0;
+            border: 2px dashed var(--line); border-radius: 14px; cursor: pointer; text-align: center; font-weight: 400; }
+.dropzone strong { font-size: 1.15rem; }
+.dropzone:hover, .dropzone.drag { border-color: var(--accent); background: var(--accent-soft); }
+.dropzone input { position: absolute; inset: 0; width: 100%; height: 100%; min-height: 0; opacity: 0; cursor: pointer; }
+.dropzone:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 1rem; margin: 1rem 0; }
+.tile { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 1rem 1.2rem; box-shadow: var(--shadow); }
+.tile b { display: block; font-size: 2rem; line-height: 1.2; } .tile span { color: var(--muted); }
+progress { width: 100%; height: .9rem; margin: .5rem 0 1rem; accent-color: var(--accent); }
+.hint.pad { padding: .8rem 1rem; margin: 0; }
+td.error { white-space: normal; }
+
+.banner-actions { display: flex; gap: .5rem; }
+.history .who { color: var(--muted); }
+.row-actions { display: inline-flex; gap: .5rem; }
+.row-actions button { min-height: 2.6rem; padding: .4rem 1rem; }

@@ -1,4 +1,4 @@
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 import { FIELDS, SECTIONS } from './fields.js';
 import { buildForm, collectValues, showErrors, setValues, enableLiveClear, getControl } from './forms.js';
 import { validate } from './validation.js';
@@ -28,13 +28,13 @@ function renderDetail(row, history) {
       h('dl', { class: 'detail-grid' }, items.flatMap(f => [h('dt', {}, plainLabel(f)), h('dd', {}, valueNode(f, row[f.name]))])));
   });
   const meta = [['ID', `#${row.seq_id}`], ['Created', fmtDateTime(row.created_at)], ['Last updated', fmtDateTime(row.updated_at)],
-    ['Submitted at', fmtDateTime(row.submitted_at)]];
+    ['Submitted at', fmtDateTime(row.submitted_at)], ['Source', row.source || '—']];
   return [
     ...sections,
     h('section', { class: 'detail-section' }, h('h3', {}, 'Record'),
       h('dl', { class: 'detail-grid' }, meta.flatMap(([k, v]) => [h('dt', {}, k), h('dd', {}, v)]))),
     history.length ? h('section', { class: 'detail-section' }, h('h3', {}, 'Status history'),
-      h('ul', { class: 'history' }, history.map(x => h('li', {}, `${fmtDateTime(x.changed_at)}: ${x.old_status ? `${x.old_status} → ` : ''}${x.new_status}`)))) : null,
+      h('ul', { class: 'history' }, history.map(x => h('li', {}, `${fmtDateTime(x.changed_at)}: ${x.old_status ? `${x.old_status} → ` : ''}${x.new_status}`, x.changed_by_email ? h('span', { class: 'who' }, `  by ${x.changed_by_email}`) : null)))) : null,
   ];
 }
 
@@ -67,7 +67,7 @@ export function initRecordDialogs({ onChange }) {
       const [row, history] = await Promise.all([fetchOne(id), fetchHistory(id)]);
       current = row;
       const link = [row.opportunity_url, row.application_portal_url].find(isHttp);
-      detailBody.replaceChildren(
+      fill(detailBody, 
         h('div', { class: 'dialog-head' },
           h('div', {}, h('h2', {}, `#${row.seq_id} ${row.organization_name}`), h('p', { class: 'hint' }, row.opportunity_title)),
           h('button', { type: 'button', onclick: () => detail.close() }, 'Close')),
@@ -75,7 +75,7 @@ export function initRecordDialogs({ onChange }) {
         h('div', { class: 'actions' },
           link ? h('a', { class: 'btn primary', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Open application link') : null,
           h('button', { type: 'button', onclick: startEdit }, 'Edit'),
-          h('button', { type: 'button', class: 'danger', onclick: remove }, 'Delete')),
+          h('button', { type: 'button', class: 'danger', onclick: remove }, 'Delete permanently')),
       );
       detail.showModal();
     } catch (err) {
@@ -92,7 +92,7 @@ export function initRecordDialogs({ onChange }) {
   }
 
   async function remove() {
-    if (!confirm(`Delete #${current.seq_id} (${current.organization_name})? This can’t be undone.`)) return;
+    if (!confirm(`Delete #${current.seq_id} (${current.organization_name}) permanently? This can’t be undone.\n\nTo keep a record instead, set its status to Dismissed.`)) return;
     try {
       await deleteOpportunity(current.id);
       detail.close();

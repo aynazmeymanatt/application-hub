@@ -12,7 +12,7 @@ export const COUNTRIES_BY_TYPE = {
 };
 export const flagUrl = (country) => new URL(`../flags/${COUNTRY_CODES[country]}.svg`, import.meta.url).href;
 export const STATUSES = ['Saved','Researching','Eligible','Preparing','Ready to Submit','Submitted',
-  'Under Review','Interview','Accepted','Rejected','Waitlisted','Withdrawn'];
+  'Under Review','Interview','Accepted','Rejected','Waitlisted','Withdrawn','Dismissed'];
 
 export const SECTIONS = [
   { id: 'basic', title: 'Basic information' },
@@ -34,7 +34,7 @@ export const FIELDS = [
   f('basic', 'organization_website', 'Organization website', 'url'),
   f('basic', 'opportunity_url', 'Opportunity link', 'url'),
   f('basic', 'start_date', 'Start date', 'date'),
-  f('basic', 'currency', 'Currency for amounts', 'select', { options: ['EUR', 'CAD', 'USD', 'Other'] }),
+  f('basic', 'currency', 'Currency for amounts', 'select', { options: ['EUR', 'CAD', 'USD', 'GBP', 'SEK', 'Other'] }),
 
   f('academic', 'degree_level', 'Degree level', 'select', { required: true, options: ['Bachelor', 'Master', 'PhD', 'Other'] }),
   f('academic', 'field_of_study', 'Field of study', 'text', { required: true }),
@@ -66,6 +66,7 @@ export const FIELDS = [
 
   f('application', 'application_status', 'Status', 'select', { required: true, options: STATUSES }),
   f('application', 'priority', 'Priority', 'select', { options: ['High', 'Medium', 'Low'] }),
+  f('application', 'match_score', 'Match score (0–100)', 'number'),
   f('application', 'application_date', 'Application date', 'date'),
   f('application', 'response_date', 'Response date', 'date'),
   f('application', 'deadline', 'Deadline', 'date'),

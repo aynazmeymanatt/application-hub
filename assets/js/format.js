@@ -3,7 +3,7 @@ export const STATUS_CLASS = {
   'Saved': 's-neutral', 'Researching': 's-neutral',
   'Eligible': 's-info', 'Preparing': 's-info', 'Ready to Submit': 's-info',
   'Submitted': 's-progress', 'Under Review': 's-progress', 'Interview': 's-progress',
-  'Accepted': 's-success', 'Rejected': 's-danger', 'Waitlisted': 's-warn', 'Withdrawn': 's-muted',
+  'Accepted': 's-success', 'Rejected': 's-danger', 'Waitlisted': 's-warn', 'Withdrawn': 's-muted', 'Dismissed': 's-muted',
 };
 // Pipeline stages: "to do" = not sent yet, "done" = sent (or later).
 export const TODO_STATUSES = ['Saved', 'Researching', 'Eligible', 'Preparing', 'Ready to Submit'];
@@ -24,3 +24,4 @@ export function daysUntil(dateStr) {
   const today = new Date(); today.setHours(0, 0, 0, 0);
   return Math.round((new Date(y, m - 1, d) - today) / 86400000);
 }
+export const fmtScore = (s) => (s == null ? '—' : String(Math.round(Number(s) * 10) / 10));

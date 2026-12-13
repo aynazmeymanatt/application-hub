@@ -16,7 +16,9 @@ export function validate(v) {
   const need = (k, msg) => { if (v[k] == null) e[k] = msg; };
 
   need('opportunity_type', 'Choose Academic or Employment.');
-  if (v.opportunity_type) {
+  if (v.opportunity_type && !COUNTRIES_BY_TYPE[v.opportunity_type]) {
+    e.opportunity_type = 'Type must be academic or employment.';
+  } else if (v.opportunity_type) {
     need('country', 'Choose a country.');
     if (v.country && !COUNTRIES_BY_TYPE[v.opportunity_type].includes(v.country)) {
       e.country = 'This country isn’t available for the selected type.';
@@ -35,6 +37,7 @@ export function validate(v) {
   for (const k of EMAIL_FIELDS) if (v[k] != null && !isEmail(v[k])) e[k] = 'Enter a valid email address.';
   for (const k of NUMBER_FIELDS) if (v[k] != null && v[k] < 0) e[k] = 'Enter 0 or a larger number.';
 
+  if (v.match_score != null && (v.match_score < 0 || v.match_score > 100)) e.match_score = 'Enter a score between 0 and 100.';
   if (v.salary_min != null && v.salary_max != null && v.salary_max < v.salary_min) {
     e.salary_max = 'Maximum salary must be at least the minimum.';
   }

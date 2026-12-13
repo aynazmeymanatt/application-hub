@@ -1,11 +1,12 @@
 import { requireAuth, signOut } from './auth.js';
-import { h } from './dom.js';
+import { h, fill } from './dom.js';
 
 const ITEMS = [
   ['home', 'Home', 'index.html'],
   ['applications', 'Applications', 'pages/applications.html'],
   ['add', 'Add opportunity', 'pages/add-opportunity.html'],
   ['results', 'Results', 'pages/results.html'],
+  ['import', 'Import CSV', 'pages/import.html'],
 ];
 const ROOT = new URL('../../', import.meta.url);
 
@@ -15,7 +16,7 @@ export async function initTopbar(active) {
   if (!session) return null;
   const header = document.getElementById('topbar');
   header.className = 'topbar';
-  header.replaceChildren(
+  fill(header, 
     h('span', { class: 'brand' }, 'Application Hub'),
     h('nav', { 'aria-label': 'Main' }, ITEMS.map(([id, label, path]) =>
       h('a', { href: new URL(path, ROOT).href, 'aria-current': id === active ? 'page' : null }, label))),

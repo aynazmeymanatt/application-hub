@@ -10,3 +10,8 @@ export function h(tag, props = {}, ...kids) {
   n.append(...kids.flat().filter(k => k != null && k !== false));
   return n;
 }
+
+/** Like el.replaceChildren(...), but skips null/false (the DOM would print them as the text "null"). */
+export function fill(el, ...kids) {
+  el.replaceChildren(...kids.flat().filter(k => k != null && k !== false));
+}
