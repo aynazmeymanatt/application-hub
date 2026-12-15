@@ -100,7 +100,7 @@ legend { font-size: 1.3rem; font-weight: 700; padding: 0 .5rem; color: var(--acc
 .login-wrap button { width: 100%; margin-top: 1.25rem; }
 
 /* Version marker, so you can tell which build is loaded */
-.brand::after { content: " v0.9.1"; font-weight: 400; font-size: .75rem; color: var(--muted); }
+.brand::after { content: " v0.9.3"; font-weight: 400; font-size: .75rem; color: var(--muted); }
 
 [hidden] { display: none !important; }
 

@@ -5,21 +5,29 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Results · Application Hub</title>
   <link rel="stylesheet" href="../assets/css/main.css">
+  <link rel="stylesheet" href="../assets/css/results.css">
 </head>
 <body>
   <header id="topbar"></header>
   <main>
     <div id="banner" class="banner" role="alert" hidden></div>
-    <h1 class="page-title">Results</h1>
-    <section class="card" aria-label="Filters">
+    <div class="results-page-heading"><h1 class="page-title">Results</h1><button id="refresh-results" type="button">Refresh data</button></div>
+    <p class="hint">Build a chart with the slicers below. Charts and totals include every matching record, across all pages.</p>
+    <div id="results-summary" class="tiles" aria-label="Summary for current filters" aria-live="polite"></div>
+    <section class="card" aria-label="Slicers">
+      <h2 class="results-section-title">Slicers</h2>
+      <p class="hint">Choose a country, status or other filter to update the chart and the table together. All opportunities are included by default.</p>
       <div id="filters" class="filters"></div>
       <div id="chips" class="chips" aria-live="polite"></div>
     </section>
-    <div id="export-bar" class="export-bar"></div>
+    <section id="chart-card" class="card chart-card" aria-label="Chart builder"></section>
+    <details class="results-records" open><summary>Matching records</summary>
     <div class="card table-card">
-      <div class="table-wrap"><table id="results-table"></table></div>
+      <p id="results-loading" class="hint pad" role="status">Loading applications…</p>
+      <div class="table-wrap" role="region" aria-label="Application results" tabindex="0"><table id="results-table" aria-label="Application results"></table></div>
       <div id="pager" class="pager"></div>
     </div>
+    </details>
   </main>
   <script type="module" src="../assets/js/results.js"></script>
 </body>

@@ -18,6 +18,8 @@ export function applyFilters(query, f = {}) {
   if (f.field_of_study && clean(f.field_of_study)) query = query.ilike('field_of_study', `%${clean(f.field_of_study)}%`);
   if (f.deadline_from) query = query.gte('deadline', f.deadline_from);
   if (f.deadline_to) query = query.lte('deadline', f.deadline_to);
+  if (f.application_from) query = query.gte('application_date', f.application_from);
+  if (f.application_to) query = query.lte('application_date', f.application_to);
   return query;
 }
 
@@ -46,6 +48,23 @@ export async function countWhere(filters) {
   return count ?? 0;
 }
 
+/** Lightweight chart rows for every matching record, beyond the table's current page. */
+export async function fetchForAnalysis(filters = {}) {
+  const rows = [];
+  const columns = 'id,country,opportunity_type,application_status,application_date,submitted_at,created_at';
+  let from = 0;
+  while (true) {
+    const {data, error} = await applyFilters(supabase.from('opportunities').select(columns).order('seq_id'), filters)
+      .range(from, from + 999);
+    if (error) throw error;
+    if (!data?.length) break;
+    rows.push(...data);
+    // Continue by the actual response size even if the project's row cap is below 1000.
+    from += data.length;
+  }
+  return rows;
+}
+
 export async function fetchOne(id) {
   const { data, error } = await supabase.from('opportunities').select('*').eq('id', id).single();
   if (error) throw error;
@@ -59,10 +78,14 @@ export async function fetchHistory(id) {
   return data;
 }
 
-export async function updateOpportunity(id, values) {
-  const { data, error } = await supabase.from('opportunities').update(values).eq('id', id).select('id');
+export async function updateOpportunity(id, values, { expectedUpdatedAt } = {}) {
+  let query = supabase.from('opportunities').update(values).eq('id', id);
+  if (expectedUpdatedAt) query = query.eq('updated_at', expectedUpdatedAt);
+  const { data, error } = await query.select('id');
   if (error) throw friendly(error);
-  if (!data?.length) throw new Error('Nothing was updated (record not found or not allowed).');
+  if (!data?.length) throw new Error(expectedUpdatedAt
+    ? 'This application changed or is no longer available. Close this window and reopen it to load the latest version.'
+    : 'Nothing was updated (record not found or not allowed).');
 }
 
 export async function deleteOpportunity(id) {
@@ -76,7 +99,8 @@ export async function fetchForExport({ filters = {}, ids } = {}) {
   const rows = [];
   if (ids) {
     for (let i = 0; i < ids.length; i += 100) {
-      const { data, error } = await supabase.from('opportunities_export').select('*').in('id', ids.slice(i, i + 100));
+      const { data, error } = await applyFilters(supabase.from('opportunities_export').select('*')
+        .in('id', ids.slice(i, i + 100)), filters);
       if (error) throw error;
       rows.push(...data);
     }
