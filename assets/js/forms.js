@@ -89,6 +89,25 @@ export function buildForm(form) {
     fs.append(grid);
     actions.before(fs);
   }
+  enableSopCounter(form);
+}
+
+/** Live word count under the SOP text, compared with the SOP word limit. */
+function enableSopCounter(form) {
+  const text = form.elements.sop_text, limit = form.elements.sop_word_limit;
+  const note = el('p', 'hint sop-count');
+  text.closest('.field').append(note);
+  const update = () => {
+    const n = (text.value.trim().match(/\S+/g) || []).length;
+    const max = Number(limit.value) || 0;
+    note.textContent = max ? `${n} / ${max} words` : `${n} words`;
+    note.classList.toggle('over', max > 0 && n > max);
+    note.classList.toggle('near', max > 0 && n <= max && n >= max * 0.9);
+  };
+  text.addEventListener('input', update);
+  limit.addEventListener('input', update);
+  form._sopUpdate = update;
+  update();
 }
 
 /** Show Academic or Employment fields depending on the selected type. */
@@ -146,6 +165,7 @@ export function showErrors(form, errors) {
 export function resetForm(form) {
   form.reset();
   form.elements.application_status.value = 'Saved';
+  form._sopUpdate?.();
   showErrors(form, {});
   updateVisibility(form);
 }
@@ -164,5 +184,6 @@ export function setValues(form, row) {
       form.elements[f.name].value = v ?? '';
     }
   }
+  form._sopUpdate?.();
   showErrors(form, {});
 }

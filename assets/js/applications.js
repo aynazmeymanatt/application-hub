@@ -1,16 +1,16 @@
 import { initTopbar } from './nav.js';
 import { h, fill } from './dom.js';
-import { COUNTRIES } from './fields.js';
-import { fetchPage, countWhere, updateOpportunity, fetchHistory } from './opportunities.js';
+import { COUNTRIES, FIELDS, STATUSES } from './fields.js';
+import { fetchPage, countWhere, updateOpportunity, fetchHistory, fetchOne, fetchTasks, addTasks, setTaskStatus, deleteTask } from './opportunities.js';
 import { createBanner } from './banner.js';
-import { initRecordDialogs } from './record-dialogs.js';
+import { initRecordDialogs, valueNode, plainLabel } from './record-dialogs.js';
 import { statusBadge, countryCell } from './components.js';
 import { TODO_STATUSES, SUBMITTED_STATUSES, TYPE_LABEL, fmtDate, fmtDateTime, fmtScore, daysUntil, todayLocal } from './format.js';
 
 await initTopbar('applications');
 const banner = createBanner(document.getElementById('banner'));
 const COLS = 'id,seq_id,country,city,organization_name,opportunity_type,opportunity_title,field_of_study,industry,' +
-  'application_status,deadline,priority,match_score,submitted_at,dismissed_at,opportunity_url,application_portal_url';
+  'application_status,deadline,application_open_date,priority,match_score,submitted_at,dismissed_at,opportunity_url,application_portal_url';
 const SORTS = {
   match: { column: 'match_score', ascending: false, thenBy: [{ column: 'deadline', ascending: true }] },
   deadline: { column: 'deadline', ascending: true, thenBy: [{ column: 'match_score', ascending: false }] },
@@ -22,12 +22,75 @@ const tabFilters = () => ({ ...state.filters, statuses: STATUS_SETS[state.tab] }
 
 const dialogs = initRecordDialogs({ onChange: (msg, kind = 'success') => { banner.show(kind, msg); load(); } });
 
-function deadlineCell(r) {
+function windowCell(r) {
+  if (!r.deadline && !r.application_open_date) return '—';
   const d = daysUntil(r.deadline);
-  if (d == null) return '—';
-  const note = d < 0 ? `overdue ${-d} d` : d === 0 ? 'today' : `in ${d} d`;
-  return h('span', {}, `${fmtDate(r.deadline)} `, h('span', { class: `due ${d < 0 ? 'late' : d <= 7 ? 'soon' : ''}` }, note));
+  const note = d == null ? '' : d < 0 ? `overdue ${-d} d` : d === 0 ? 'today' : `in ${d} d`;
+  return h('span', {}, `${fmtDate(r.application_open_date)} → ${fmtDate(r.deadline)} `,
+    note ? h('span', { class: `due ${d < 0 ? 'late' : d <= 7 ? 'soon' : ''}` }, note) : null);
 }
+const listingLabel = (url) => { try { return new URL(url).hostname.endsWith('daad.de') ? 'DAAD' : 'Listing'; } catch { return 'Listing'; } };
+const linkBtn = (label, url) => (isHttp(url) ? h('a', { class: 'btn', href: url, target: '_blank', rel: 'noopener noreferrer' }, label) : null);
+
+// ---- "More details" panel (opens under the row; loads only when opened)
+const byName = Object.fromEntries(FIELDS.map(f => [f.name, f]));
+const MORE_GROUPS = [
+  ['Cost & funding', ['tuition_fee', 'funding_type', 'funding_amount', 'currency']],
+  ['Requirements', ['degree_level', 'program_language', 'language_requirement', 'ielts_requirement', 'toefl_requirement', 'gpa_requirement']],
+  ['Program', ['field_of_study', 'department', 'research_area', 'supervisor_name', 'supervisor_email', 'duration', 'start_date']],
+  ['Job details', ['industry', 'employment_type', 'work_mode', 'experience_level', 'salary_min', 'salary_max', 'hiring_manager', 'required_skills', 'required_experience']],
+  ['Application', ['application_method', 'application_id', 'contact_person', 'contact_email', 'priority', 'sop_word_limit', 'sop_text', 'notes']],
+];
+const STANDARD_CHECKLIST = ['SOP / motivation letter', 'CV', 'Transcripts', 'Recommendation letters', 'Language certificate'];
+
+function statusBox(row) {
+  const sel = h('select', { 'aria-label': 'Change status' }, STATUSES.filter(s => s !== 'Dismissed').map(s => h('option', { value: s, selected: s === row.application_status }, s)));
+  sel.addEventListener('change', async () => {
+    try { await updateOpportunity(row.id, { application_status: sel.value }); banner.show('success', `#${row.seq_id} is now ${sel.value}.`); load(); }
+    catch (err) { banner.show('error', `Couldn’t change status: ${err.message || err}`); }
+  });
+  return h('section', { class: 'more-group' }, h('h4', {}, 'Status'), sel);
+}
+function checklistBox(row, tasks, reload) {
+  const done = () => tasks.filter(t => t.status === 'Done').length;
+  const counter = h('p', { class: 'hint' });
+  const refresh = () => { counter.textContent = tasks.length ? `${done()} of ${tasks.length} ready` : 'No checklist yet.'; };
+  const guard = (fn) => async (...a) => { try { await fn(...a); } catch (err) { banner.show('error', `Couldn’t update checklist: ${err.message || err}`); } };
+  const input = h('input', { type: 'text', placeholder: 'Add an item…', 'aria-label': 'New checklist item' });
+  const addOne = guard(async () => { const t = input.value.trim(); if (t) { await addTasks(row.id, [t]); reload(); } });
+  refresh();
+  return h('section', { class: 'more-group wide' }, h('h4', {}, 'Checklist'), counter,
+    h('ul', { class: 'task-list' }, tasks.map(t => {
+      const box = h('input', { type: 'checkbox', checked: t.status === 'Done', 'aria-label': t.task_title });
+      box.addEventListener('change', guard(async () => { await setTaskStatus(t.id, box.checked ? 'Done' : 'Open'); t.status = box.checked ? 'Done' : 'Open'; refresh(); }));
+      return h('li', {}, h('label', {}, box, ' ', t.task_title), h('button', { type: 'button', class: 'linklike', 'aria-label': `Remove ${t.task_title}`, onclick: guard(async () => { await deleteTask(t.id); reload(); }) }, '×'));
+    })),
+    tasks.length ? null : h('button', { type: 'button', onclick: guard(async () => { await addTasks(row.id, STANDARD_CHECKLIST); reload(); }) }, 'Add the standard checklist'),
+    h('div', { class: 'task-add' }, input, h('button', { type: 'button', onclick: addOne }, 'Add')));
+}
+function renderMore(cell, row, tasks) {
+  const groups = MORE_GROUPS.map(([title, names]) => {
+    const items = names.map(n => byName[n]).filter(f => row[f.name] != null && row[f.name] !== '');
+    return items.length ? h('section', { class: 'more-group' }, h('h4', {}, title),
+      h('dl', { class: 'detail-grid' }, items.flatMap(f => [h('dt', {}, plainLabel(f)), h('dd', {}, valueNode(f, row[f.name]))]))) : null;
+  });
+  fill(cell, h('div', { class: 'more-grid' }, statusBox(row), ...groups, checklistBox(row, tasks, () => loadMore(row.id, cell))),
+    h('div', { class: 'actions' }, h('button', { type: 'button', onclick: () => dialogs.open(row.id) }, 'Open full details (edit, history)')));
+}
+async function loadMore(id, cell) {
+  try { const [row, tasks] = await Promise.all([fetchOne(id), fetchTasks(id)]); renderMore(cell, row, tasks); }
+  catch (err) { fill(cell, h('p', { class: 'error' }, `Couldn’t load details: ${err.message || err}`)); }
+}
+function toggleMore(id, button) {
+  const tr = button.closest('tr');
+  const open = tr.nextElementSibling?.classList.contains('more-row');
+  if (open) { tr.nextElementSibling.remove(); button.setAttribute('aria-expanded', 'false'); button.textContent = '▸'; return; }
+  const cell = h('td', { colspan: tr.children.length }, h('p', { class: 'hint' }, 'Loading…'));
+  tr.after(h('tr', { class: 'more-row' }, cell));
+  button.setAttribute('aria-expanded', 'true'); button.textContent = '▾';
+  loadMore(id, cell);
+}
+const moreButton = (r) => h('button', { type: 'button', class: 'more-btn', 'aria-expanded': 'false', 'aria-label': 'More details', onclick: (e) => toggleMore(r.id, e.currentTarget) }, '▸');
 async function markSubmitted(r) {
   if (!confirm(`Mark #${r.seq_id} (${r.organization_name}) as submitted?`)) return;
   try {
@@ -59,13 +122,12 @@ async function restore(r) {
   } catch (err) { banner.show('error', `Couldn’t restore: ${err.message || err}`); }
 }
 
+const orgButton = (r) => h('button', { type: 'button', class: 'linklike', onclick: () => dialogs.open(r.id) }, r.organization_name);
 const TODO_COLS = [
-  ['Country', r => countryCell(r.country)], ['City', r => r.city || '—'],
-  ['Organization', r => h('button', { type: 'button', class: 'linklike', onclick: () => dialogs.open(r.id) }, r.organization_name)],
-  ['Title', r => r.opportunity_title, true], ['Match', r => fmtScore(r.match_score)], ['Status', r => statusBadge(r.application_status)],
-  ['Deadline', deadlineCell], ['Priority', r => r.priority || '—'],
-  ['Apply', (r) => { const link = [r.application_portal_url, r.opportunity_url].find(isHttp);
-    return link ? h('a', { class: 'btn', href: link, target: '_blank', rel: 'noopener noreferrer' }, 'Open link') : '—'; }],
+  ['', moreButton], ['Country', r => countryCell(r.country)], ['City', r => r.city || '—'], ['University', orgButton],
+  ['Program', r => h('span', {}, r.opportunity_title, r.field_of_study && r.field_of_study !== r.opportunity_title ? h('small', { class: 'sub' }, r.field_of_study) : null), true],
+  ['Application window', windowCell], ['Match', r => fmtScore(r.match_score)],
+  ['Links', r => h('span', { class: 'row-actions' }, linkBtn(listingLabel(r.opportunity_url), r.opportunity_url), linkBtn('University', r.application_portal_url))],
   ['', r => h('span', { class: 'row-actions' }, h('button', { type: 'button', class: 'primary', onclick: () => markSubmitted(r) }, 'Mark submitted'),
     h('button', { type: 'button', onclick: () => dismiss(r) }, 'Dismiss'))],
 ];

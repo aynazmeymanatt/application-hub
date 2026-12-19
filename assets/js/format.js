@@ -7,7 +7,7 @@ export const STATUS_CLASS = {
 };
 // Pipeline stages: "to do" = not sent yet, "done" = sent (or later).
 export const TODO_STATUSES = ['Saved', 'Researching', 'Eligible', 'Preparing', 'Ready to Submit'];
-export const SUBMITTED_STATUSES = ['Submitted', 'Under Review', 'Interview', 'Accepted', 'Rejected', 'Waitlisted', 'Withdrawn'];
+export const SUBMITTED_STATUSES = ['Submitted', 'Under Review', 'Interview', 'Accepted', 'Rejected', 'Waitlisted'];
 
 export const fmtDate = (d) => (d ? String(d).slice(0, 10) : '—');
 export const fmtLocalDate = (ts) => (ts ? new Date(ts).toLocaleDateString('en-CA') : '—');

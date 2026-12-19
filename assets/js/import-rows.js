@@ -1,4 +1,4 @@
-import { FIELDS, COUNTRIES } from './fields.js';
+import { FIELDS, COUNTRIES, COUNTRIES_BY_TYPE } from './fields.js';
 import { validate } from './validation.js';
 
 // Must match assets/import_template.csv (the file Mohsen's collector writes).
@@ -8,8 +8,8 @@ export const IMPORT_COLUMNS = ['opportunity_type', 'country', 'city', 'organizat
   'supervisor_email', 'funding_type', 'funding_amount', 'tuition_fee', 'program_language', 'language_requirement',
   'ielts_requirement', 'toefl_requirement', 'gpa_requirement', 'duration', 'industry', 'employment_type',
   'experience_level', 'work_mode', 'salary_min', 'salary_max', 'hiring_manager', 'required_skills',
-  'required_experience', 'contact_person', 'contact_email', 'notes'];
-export const REQUIRED_COLUMNS = ['opportunity_type', 'country', 'organization_name', 'opportunity_title'];
+  'required_experience', 'contact_person', 'contact_email', 'notes', 'application_open_date'];
+export const REQUIRED_COLUMNS = ['opportunity_type', 'country', 'organization_name', 'opportunity_title', 'opportunity_url'];
 
 const byName = Object.fromEntries(FIELDS.map(f => [f.name, f]));
 const canon = (options) => new Map(options.map(o => { const v = typeof o === 'string' ? o : o.value; return [v.toLowerCase(), v]; }));
@@ -63,9 +63,22 @@ export function normalizeRow(raw) {
     }
   }
 
+  let countryReported = false;
+  if (values.country) {
+    if (!COUNTRIES.includes(values.country)) {
+      errors.push(`country: “${values.country}” isn’t a recognised country. Use exactly one of: ${COUNTRIES.join(', ')}.`);
+      countryReported = true;
+    } else if (COUNTRIES_BY_TYPE[type] && !COUNTRIES_BY_TYPE[type].includes(values.country)) {
+      errors.push(`country: ${values.country} isn’t a target country for ${type} opportunities. Allowed for ${type}: ${COUNTRIES_BY_TYPE[type].join(', ')}.`);
+      countryReported = true;
+    }
+  }
+
   values.job_title = type === 'employment' ? values.opportunity_title : null;
   values.application_status = 'Saved';
-  for (const [col, msg] of Object.entries(validate(values))) errors.push(`${col}: ${msg}`);
-  if (!values.opportunity_url) warnings.push('no link, so duplicates can’t be detected');
+  for (const [col, msg] of Object.entries(validate(values))) {
+    if (col === 'country' && countryReported) continue;
+    errors.push(`${col}: ${msg}`);
+  }
   return { values, errors, warnings };
 }

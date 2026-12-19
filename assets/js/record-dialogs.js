@@ -8,9 +8,9 @@ import { countryCell, statusBadge } from './components.js';
 import { fmtDate, fmtDateTime, TYPE_LABEL } from './format.js';
 
 const isHttp = (v) => /^https?:\/\//i.test(String(v));
-const plainLabel = (f) => f.label.replace(/ \(.*\)$/, '');
+export const plainLabel = (f) => f.label.replace(/ \(.*\)$/, '');
 
-function valueNode(f, v) {
+export function valueNode(f, v) {
   if (f.name === 'country') return countryCell(v);
   if (f.name === 'opportunity_type') return TYPE_LABEL[v] || v;
   if (f.name === 'application_status') return statusBadge(v);

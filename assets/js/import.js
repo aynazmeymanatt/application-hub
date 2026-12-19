@@ -7,6 +7,7 @@ import { checkHeaders, normalizeRow } from './import-rows.js';
 import { toCsv, downloadText } from './csv.js';
 import { countryCell } from './components.js';
 import { COUNTRIES } from './fields.js';
+import { COLUMN_GUIDE } from './column-guide.js';
 import { todayLocal, fmtScore } from './format.js';
 
 await initTopbar('import');
@@ -33,7 +34,7 @@ async function handleFile(file) {
       transformHeader: (x) => x.replace(/^\ufeff/, '').trim().toLowerCase() });
     const headers = parsed.meta.fields || [];
     const { missing, unknown } = checkHeaders(headers);
-    if (missing.length) { $('status').textContent = ''; banner.show('error', `Missing required column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}`); return; }
+    if (missing.length) { $('status').textContent = ''; banner.show('error', `Missing required column${missing.length > 1 ? 's' : ''}: ${missing.join(', ')}. Columns found in this file: ${headers.slice(0, 25).join(', ')}${headers.length > 25 ? '…' : ''}`); return; }
     if (!parsed.data.length) { $('status').textContent = ''; banner.show('error', 'The file has no data rows.'); return; }
 
     const rows = parsed.data.map((raw, i) => ({ rowNumber: i + 2, raw, ...normalizeRow(raw) }));
@@ -67,13 +68,18 @@ function renderPreview() {
   const errors = rows.filter(r => kindOf(r) === 'error');
   const skipped = rows.length - ready.length;
   const tile = (n, label) => h('div', { class: 'tile' }, h('b', {}, String(n)), h('span', {}, label));
+  const byColumn = {};
+  for (const r of errors) for (const col of new Set(r.errors.map(e => e.split(':')[0]))) byColumn[col] = (byColumn[col] || 0) + 1;
+  const common = Object.entries(byColumn).sort((a, b) => b[1] - a[1]).slice(0, 8);
   const order = { error: 0, duplicate: 1, ready: 2 };
   const shown = [...rows].sort((a, b) => order[kindOf(a)] - order[kindOf(b)] || (b.values.match_score ?? -1) - (a.values.match_score ?? -1) || a.rowNumber - b.rowNumber).slice(0, MAX_PREVIEW);
 
   fill($('preview'), 
     h('div', { class: 'tiles' }, tile(rows.length, 'Rows in file'), tile(count('ready'), 'Ready to import'),
       tile(count('duplicate'), 'Duplicates (skipped)'), tile(count('error'), 'Rows with errors (skipped)')),
-    unknown.length ? h('p', { class: 'hint' }, `Ignored columns: ${unknown.join(', ')}`) : null,
+    common.length ? h('div', { class: 'chips' }, h('strong', {}, 'Most common problems:'),
+      common.map(([col, n]) => h('span', { class: 'chip static' }, `${col}: ${n} row${n === 1 ? '' : 's'}`))) : null,
+    unknown.length ? h('p', { class: 'hint' }, `Ignored columns (not part of the template): ${unknown.join(', ')}`) : null,
     h('p', { class: 'hint' }, skipped ? 'Only the valid rows are saved. Duplicates and rows with errors are skipped; nothing else is affected.' : 'All rows are valid.'),
     h('div', { class: 'export-bar' },
       h('button', { id: 'import-btn', type: 'button', class: 'primary', disabled: !ready.length, onclick: doImport },
@@ -132,3 +138,10 @@ const zone = $('dropzone');
 ['dragenter', 'dragover'].forEach(t => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.add('drag'); }));
 ['dragleave', 'drop'].forEach(t => zone.addEventListener(t, (e) => { e.preventDefault(); zone.classList.remove('drag'); }));
 zone.addEventListener('drop', (e) => handleFile(e.dataTransfer.files[0]));
+
+// Column guide: what each CSV column means
+$('guide').append(h('details', { class: 'guide card' }, h('summary', {}, 'Column guide: what each column is for'),
+  h('div', { class: 'table-wrap' }, h('table', {},
+    h('thead', {}, h('tr', {}, ['Column', '', 'Meaning', 'Allowed values / example'].map(t => h('th', { scope: 'col' }, t)))),
+    h('tbody', {}, COLUMN_GUIDE.map(([col, req, meaning, ex]) => h('tr', {},
+      h('td', {}, col), h('td', {}, h('span', { class: `badge ${req === 'Required' ? 's-danger' : 's-neutral'}` }, req)), h('td', {}, meaning), h('td', {}, ex))))))));

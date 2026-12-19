@@ -1,35 +1,22 @@
 import { initTopbar } from './nav.js';
 import { h, fill } from './dom.js';
 import { COUNTRIES, STATUSES } from './fields.js';
-import { fetchPage, fetchForAnalysis } from './opportunities.js';
+import { fetchPage, fetchForExport } from './opportunities.js';
 import { createBanner } from './banner.js';
-import { initResultsChart } from './results-chart.js';
+import { toCsv, downloadText } from './csv.js';
 import { initRecordDialogs } from './record-dialogs.js';
-import { initResultDialog } from './result-dialog.js';
-import { RESULT_STATUSES, PENDING_STATUSES, appliedDate, responseTiming } from './results-model.js';
 import { statusBadge, countryCell } from './components.js';
-import { fmtDate, TYPE_LABEL } from './format.js';
+import { fmtDate, fmtLocalDate, fmtScore, todayLocal, TYPE_LABEL } from './format.js';
 
 await initTopbar('results');
 const banner = createBanner(document.getElementById('banner'));
-const state = { filters: {}, sort: { column: 'application_date', ascending: false }, page: 0, pageSize: 25,
-  total: 0, rows: [], loading: true };
-const resultFilters = (filters = state.filters) => {
-  const { dataset, ...rest } = filters;
-  return dataset === 'sent' ? { ...rest, statuses: RESULT_STATUSES } : rest;
-};
-const chart = initResultsChart(document.getElementById('chart-card'));
-let analysisCache = null;
-function reload() { analysisCache = null; load(); }
-const RESULT_COLUMNS = 'id,seq_id,country,city,organization_name,opportunity_type,opportunity_title,' +
-  'degree_level,field_of_study,application_status,application_date,response_date,submitted_at,notes';
+const state = { filters: {}, sort: { column: 'created_at', ascending: false }, page: 0, pageSize: 25,
+  total: 0, rows: [], selected: new Set(), exporting: false };
 
 const FILTER_LABELS = { q: 'Search', country: 'Country', opportunity_type: 'Type', degree_level: 'Degree',
   field_of_study: 'Field', application_status: 'Status', funding_type: 'Funding', priority: 'Priority',
-  deadline_from: 'Deadline from', deadline_to: 'Deadline to', dataset: 'Data set',
-  application_from: 'Applied from', application_to: 'Applied to' };
+  deadline_from: 'Deadline from', deadline_to: 'Deadline to' };
 const SELECTS = [
-  ['dataset', [['sent', 'Sent applications only']]],
   ['country', COUNTRIES],
   ['opportunity_type', [['academic', 'Academic'], ['employment', 'Employment']]],
   ['degree_level', ['Bachelor', 'Master', 'PhD', 'Other']],
@@ -40,39 +27,23 @@ const SELECTS = [
 const COLUMNS = [
   { key: 'seq_id', label: 'ID', sort: true },
   { key: 'country', label: 'Country', sort: true, cell: r => countryCell(r.country) },
-  { key: 'organization_name', label: 'Application', sort: true, cell: r => h('div', {},
-    h('button', { type: 'button', class: 'linklike result-heading', onclick: () => dialogs.open(r.id) }, r.organization_name),
-    h('span', { class: 'result-subtitle', dir: 'auto' }, r.opportunity_title),
-    r.city ? h('span', { class: 'result-subtitle' }, r.city) : null), wrap: true },
+  { key: 'city', label: 'City' },
+  { key: 'organization_name', label: 'Organization', sort: true, open: true },
   { key: 'opportunity_type', label: 'Type', cell: r => TYPE_LABEL[r.opportunity_type] },
+  { key: 'opportunity_title', label: 'Title', wrap: true },
+  { key: 'degree_level', label: 'Degree' },
+  { key: 'field_of_study', label: 'Field' },
   { key: 'application_status', label: 'Status', sort: true, cell: r => statusBadge(r.application_status) },
-  { key: 'application_date', label: 'Applied', sort: true, cell: r => fmtDate(appliedDate(r)) },
-  { key: 'response_date', label: 'First response', sort: true, cell: r => h('span', {}, fmtDate(r.response_date),
-    h('span', { class: 'result-timing' }, responseTiming(r).label)) },
-  { key: 'notes', label: 'Notes', wrap: true, cell: r => r.notes
-    ? h('details', { class: 'result-note' }, h('summary', {}, 'View notes'), h('div', { dir: 'auto' }, r.notes)) : '—' },
-  { key: 'actions', label: 'Update', cell: r => h('button', { type: 'button', class: 'primary',
-    'aria-label': `${RESULT_STATUSES.includes(r.application_status) ? 'Update result' : 'View details'} for #${r.seq_id}`,
-    onclick: () => RESULT_STATUSES.includes(r.application_status) ? resultDialog.open(r.id) : dialogs.open(r.id) },
-    RESULT_STATUSES.includes(r.application_status) ? 'Update result' : 'View details') },
+  { key: 'application_date', label: 'Applied', cell: r => fmtDate(r.application_date) },
+  { key: 'deadline', label: 'Deadline', sort: true, cell: r => fmtDate(r.deadline) },
+  { key: 'priority', label: 'Priority' },
+  { key: 'match_score', label: 'Score', sort: true, cell: r => fmtScore(r.match_score) },
+  { key: 'created_at', label: 'Created', sort: true, cell: r => fmtLocalDate(r.created_at) },
 ];
 
 const dialogs = initRecordDialogs({
-  onChange: (msg, kind = 'success') => { banner.show(kind, msg); if (kind === 'success') reload(); },
+  onChange: (msg, kind = 'success') => { banner.show(kind, msg); load(); },
 });
-const resultDialog = initResultDialog({
-  onChange: (msg, kind = 'success') => { banner.show(kind, msg); if (kind === 'success') reload(); },
-});
-
-function renderSummary(counts) {
-  const tiles = [[state.total, 'Matching records', 'For current slicers, across all pages', ''],
-    [counts.pending, 'Awaiting decision', 'Submitted, in review, interview or waitlisted', ''],
-    [counts.accepted, 'Accepted', 'Positive decisions', 'result-accepted'],
-    [counts.rejected, 'Rejected', 'Negative decisions', 'result-rejected'],
-    [counts.withdrawn, 'Withdrawn', 'Applications you withdrew', '']];
-  fill(document.getElementById('results-summary'), tiles.map(([value, label, help, cls]) =>
-    h('div', { class: `tile ${cls}` }, h('b', {}, String(value)), h('span', {}, label), h('small', {}, help))));
-}
 
 // ---------- filters ----------
 function setFilter(key, value) {
@@ -100,13 +71,11 @@ document.getElementById('filters').append(
   inputFilter('q', 'search', { wide: true, debounce: true, placeholder: 'Organization, title, city, field…' }),
   ...SELECTS.map(([k, o]) => selectFilter(k, o)),
   inputFilter('field_of_study', 'search', { debounce: true, placeholder: 'e.g. Computer Science' }),
-  inputFilter('application_from', 'date'),
-  inputFilter('application_to', 'date'),
   inputFilter('deadline_from', 'date'),
   inputFilter('deadline_to', 'date'),
 );
 function clearInput(key) { document.getElementById(`flt-${key}`).value = ''; }
-function displayValue(k, v) { return k === 'opportunity_type' ? TYPE_LABEL[v] : k === 'dataset' ? 'Sent applications only' : v; }
+function displayValue(k, v) { return k === 'opportunity_type' ? TYPE_LABEL[v] : v; }
 function renderChips() {
   const keys = Object.keys(state.filters);
   fill(document.getElementById('chips'), ...(keys.length ? [
@@ -119,7 +88,13 @@ function renderChips() {
 // ---------- table ----------
 function renderTable() {
   const table = document.getElementById('results-table');
-  const head = h('tr', {}, COLUMNS.map(c => {
+  const allOnPage = state.rows.length > 0 && state.rows.every(r => state.selected.has(r.id));
+  const selectAll = h('input', { type: 'checkbox', 'aria-label': 'Select all rows on this page', checked: allOnPage });
+  selectAll.addEventListener('change', () => {
+    state.rows.forEach(r => (selectAll.checked ? state.selected.add(r.id) : state.selected.delete(r.id)));
+    renderTable(); renderExportBar();
+  });
+  const head = h('tr', {}, h('th', {}, selectAll), COLUMNS.map(c => {
     const active = state.sort.column === c.key;
     const label = c.sort ? h('button', { type: 'button', class: 'sort-btn', onclick: () => {
       state.sort = { column: c.key, ascending: active ? !state.sort.ascending : true };
@@ -128,13 +103,14 @@ function renderTable() {
     return h('th', { scope: 'col', 'aria-sort': active ? (state.sort.ascending ? 'ascending' : 'descending') : null }, label);
   }));
   const body = state.rows.length ? state.rows.map((r) => {
-    return h('tr', { class: 'row' }, COLUMNS.map(c => {
+    const box = h('input', { type: 'checkbox', 'aria-label': `Select #${r.seq_id}`, checked: state.selected.has(r.id) });
+    box.addEventListener('change', () => { box.checked ? state.selected.add(r.id) : state.selected.delete(r.id); renderExportBar(); });
+    return h('tr', { class: 'row' }, h('td', {}, box), COLUMNS.map(c => {
       const content = c.cell ? c.cell(r) : (r[c.key] ?? '—');
       return h('td', { class: c.wrap ? 'wrap' : null },
-        content);
+        c.open ? h('button', { type: 'button', class: 'linklike', onclick: () => dialogs.open(r.id) }, String(content)) : content);
     }));
-  }) : [h('tr', {}, h('td', { colspan: COLUMNS.length, class: 'empty' },
-    Object.keys(state.filters).length ? 'No records match these slicers.' : 'No opportunities yet. Add or import opportunities to build your dashboard.'))];
+  }) : [h('tr', {}, h('td', { colspan: COLUMNS.length + 1, class: 'empty' }, 'No records match these filters.'))];
   fill(table, h('thead', {}, head), h('tbody', {}, body));
 }
 
@@ -147,63 +123,52 @@ function renderPager() {
   fill(document.getElementById('pager'), 
     h('span', {}, `${from}–${to} of ${total}`),
     h('div', { class: 'pager-btns' }, size,
-      h('button', { type: 'button', disabled: state.loading || page === 0, onclick: () => { state.page--; load(); } }, '‹ Previous'),
-      h('button', { type: 'button', disabled: state.loading || to >= total, onclick: () => { state.page++; load(); } }, 'Next ›')));
+      h('button', { type: 'button', disabled: page === 0, onclick: () => { state.page--; load(); } }, '‹ Previous'),
+      h('button', { type: 'button', disabled: to >= total, onclick: () => { state.page++; load(); } }, 'Next ›')));
+}
+
+// ---------- export ----------
+async function doExport(mode) {
+  state.exporting = true; renderExportBar();
+  try {
+    const rows = mode === 'selected' ? await fetchForExport({ ids: [...state.selected] })
+      : await fetchForExport({ filters: mode === 'filtered' ? state.filters : {} });
+    if (!rows.length) { banner.show('error', 'Nothing to export.'); return; }
+    downloadText(`opportunities_${mode}_${todayLocal()}.csv`, toCsv(rows));
+    banner.show('success', `Exported ${rows.length} records (${mode}).`);
+  } catch (err) {
+    banner.show('error', `Export failed: ${err.message || err}`);
+  } finally {
+    state.exporting = false; renderExportBar();
+  }
+}
+function renderExportBar() {
+  const n = state.selected.size;
+  const btn = (label, mode, disabled = false) => h('button', { type: 'button', disabled: disabled || state.exporting, onclick: () => doExport(mode) }, label);
+  fill(document.getElementById('export-bar'), 
+    h('span', { class: 'hint' }, n ? `${n} selected` : 'Select rows to export just those'),
+    btn('Export all', 'all'),
+    btn(`Export filtered (${state.total})`, 'filtered'),
+    btn(`Export selected (${n})`, 'selected', n === 0),
+    n ? h('button', { type: 'button', onclick: () => { state.selected.clear(); renderTable(); renderExportBar(); } }, 'Clear selection') : null);
 }
 
 // ---------- loading ----------
 let requestId = 0;
 async function load() {
   const mine = ++requestId;
-  state.loading = true;
-  chart.setLoading();
-  const loading = document.getElementById('results-loading');
-  loading.hidden = false;
-  loading.textContent = 'Loading applications…';
-  document.getElementById('results-summary').setAttribute('aria-busy', 'true');
   document.getElementById('results-table').setAttribute('aria-busy', 'true');
-  renderPager();
   try {
-    const filters = resultFilters();
-    const key = JSON.stringify(filters);
-    const [{ rows, total }, analysis] = await Promise.all([
-      fetchPage({ filters, sort: state.sort, page: state.page, pageSize: state.pageSize, columns: RESULT_COLUMNS }),
-      analysisCache?.key === key ? analysisCache.rows : fetchForAnalysis(filters),
-    ]);
+    const { rows, total } = await fetchPage({ filters: state.filters, sort: state.sort, page: state.page, pageSize: state.pageSize });
     if (mine !== requestId) return;
-    analysisCache = {key, rows: analysis};
-    if (!rows.length && state.page > 0) { state.page = Math.max(0, Math.ceil(total / state.pageSize) - 1); return load(); }
+    if (!rows.length && state.page > 0) { state.page--; return load(); }
     Object.assign(state, { rows, total });
-    const counts = {pending: 0, accepted: 0, rejected: 0, withdrawn: 0};
-    for (const row of analysis) {
-      if (PENDING_STATUSES.includes(row.application_status)) counts.pending++;
-      if (row.application_status === 'Accepted') counts.accepted++;
-      if (row.application_status === 'Rejected') counts.rejected++;
-      if (row.application_status === 'Withdrawn') counts.withdrawn++;
-    }
-    renderSummary(counts);
-    chart.update(analysis);
-    renderTable();
-    loading.hidden = true;
+    renderTable(); renderPager(); renderExportBar();
   } catch (err) {
-    if (mine === requestId) {
-      banner.show('error', `Couldn’t load results: ${err.message || err}`);
-      loading.textContent = 'Results could not be loaded.';
-      loading.append(' ', h('button', { type: 'button', onclick: load }, 'Try again'));
-      fill(document.getElementById('results-summary'));
-      fill(document.getElementById('results-table'));
-      chart.showError();
-      state.rows = []; state.total = 0;
-    }
+    if (mine === requestId) banner.show('error', `Couldn’t load records: ${err.message || err}`);
   } finally {
-    if (mine === requestId) {
-      state.loading = false;
-      document.getElementById('results-table').removeAttribute('aria-busy');
-      document.getElementById('results-summary').removeAttribute('aria-busy');
-      renderPager();
-    }
+    if (mine === requestId) document.getElementById('results-table').removeAttribute('aria-busy');
   }
 }
 renderChips();
-document.getElementById('refresh-results').addEventListener('click', reload);
 load();
